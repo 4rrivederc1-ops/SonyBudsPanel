@@ -1,88 +1,175 @@
 package com.sonypanel.app
 
-import android.Manifest
-import android.content.Context
-import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
-import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+private val Night = Color(0xFF080D16)
+private val Panel = Color(0xFF151F30)
+private val Muted = Color(0xFF9EACC1)
+private val Mint = Color(0xFF76E0B2)
+private val Blue = Color(0xFF79B9FF)
+
 class MainActivity : ComponentActivity() {
-    private val requestPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (Build.VERSION.SDK_INT >= 31) requestPermissions.launch(arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN))
-        setContent { PanelScreen(this) }
+        setContent { SonyBudsApp() }
     }
 }
 
 @Composable
-fun PanelScreen(context: Context) {
-    var overlayGranted by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
-    val cardAlpha by animateFloatAsState(1f, animationSpec = spring(), label = "intro")
-    MaterialTheme(colorScheme = darkColorScheme()) {
-        Surface(Modifier.fillMaxSize(), color = Color(0xFF080B10)) {
-            Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
-                Text("SonyBudsPanel", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                Text("Independent companion for WF-1000XM5", color = Color(0xFF9BA7B8), modifier = Modifier.padding(top = 6.dp, bottom = 28.dp))
-                PopupCard(Modifier.alpha(cardAlpha), 96, null, 96)
-                Spacer(Modifier.height(20.dp))
-                Text("Preview uses illustrative battery values. Real left/right and case readings require validation against the headset and phone Bluetooth stack.", color = Color(0xFF9BA7B8), fontSize = 13.sp)
-                Spacer(Modifier.height(24.dp))
-                Button(onClick = {
-                    if (!Settings.canDrawOverlays(context)) {
-                        context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION).apply { data = android.net.Uri.parse("package:${context.packageName}") })
+fun SonyBudsApp() {
+    var popupVisible by remember { mutableStateOf(true) }
+    var demoMode by remember { mutableStateOf(true) }
+    MaterialTheme(colorScheme = darkColorScheme(
+        background = Night, surface = Panel, primary = Mint,
+        onBackground = Color.White, onSurface = Color.White
+    )) {
+        Surface(Modifier.fillMaxSize(), color = Night) {
+            Box(Modifier.fillMaxSize().background(
+                Brush.verticalGradient(listOf(Color(0xFF101D31), Night, Color(0xFF080B12)))
+            )) {
+                Column(
+                    Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
+                        .padding(horizontal = 22.dp, vertical = 18.dp),
+                    horizontalAlignment = Alignment.Start
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(42.dp).background(Color(0xFF1E3850), CircleShape), contentAlignment = Alignment.Center) {
+                            Text("S", color = Blue, fontWeight = FontWeight.Black, fontSize = 23.sp)
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text("SONY BUDS", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                            Text("Panel", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Spacer(Modifier.weight(1f))
+                        DemoPill()
                     }
-                    overlayGranted = Settings.canDrawOverlays(context)
-                }, modifier = Modifier.fillMaxWidth()) { Text(if (overlayGranted) "Overlay permission enabled" else "Allow display over apps") }
+                    Spacer(Modifier.height(30.dp))
+                    Text("YOUR AUDIO,", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                    Text("at a glance.", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+                    Text("A clean battery panel for your\nSony WF-1000XM5.", color = Muted, fontSize = 15.sp, lineHeight = 22.sp)
+                    Spacer(Modifier.height(26.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("CONNECTION PREVIEW", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                            Text("Earbuds status card", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        Switch(checked = popupVisible, onCheckedChange = { popupVisible = it })
+                    }
+                    AnimatedVisibility(visible = popupVisible) {
+                        EarbudsCard(demoMode)
+                    }
+                    if (!popupVisible) {
+                        Box(Modifier.fillMaxWidth().height(170.dp).border(1.dp, Color(0xFF29384B), RoundedCornerShape(24.dp)), contentAlignment = Alignment.Center) {
+                            Text("Panel hidden · turn the switch on to preview", color = Muted, textAlign = TextAlign.Center)
+                        }
+                    }
+                    Spacer(Modifier.height(20.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("DEMO DATA", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                            Text("Illustrative values · not read from headset", color = Muted, fontSize = 11.sp)
+                        }
+                        Switch(checked = demoMode, onCheckedChange = { demoMode = it })
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(7.dp).background(Mint, CircleShape))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Visual prototype", color = Muted, fontSize = 12.sp)
+                        Spacer(Modifier.weight(1f))
+                        Text("v0.2.0", color = Muted, fontSize = 12.sp)
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-fun PopupCard(modifier: Modifier = Modifier, left: Int?, case: Int?, right: Int?) {
-    Column(modifier.fillMaxWidth().background(Color(0xFF171D27), RoundedCornerShape(28.dp)).padding(18.dp)) {
+fun DemoPill() {
+    Row(Modifier.background(Color(0xFF263B38), CircleShape).padding(horizontal = 11.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(6.dp).background(Mint, CircleShape))
+        Spacer(Modifier.width(6.dp))
+        Text("PREVIEW", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+    }
+}
+
+@Composable
+fun EarbudsCard(demoMode: Boolean) {
+    val transition = rememberInfiniteTransition(label = "glow")
+    val pulse by transition.animateFloat(
+        initialValue = 0.72f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1300), RepeatMode.Reverse),
+        label = "pulse"
+    )
+    Column(
+        Modifier.fillMaxWidth()
+            .border(1.dp, Color(0xFF33465F), RoundedCornerShape(28.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF1D3047), Color(0xFF111B2B))), RoundedCornerShape(28.dp))
+            .padding(19.dp)
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("SONY", color = Color(0xFF9DAFC7), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Text("WF-1000XM5", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 20.sp)
-                Text("Bluetooth connected", color = Color(0xFF9DAFC7), fontSize = 12.sp)
+            Box(Modifier.size(44.dp).background(Color(0xFF29435B), CircleShape), contentAlignment = Alignment.Center) {
+                Text("♫", color = Blue, fontSize = 24.sp)
             }
-            Text("⌁", color = Color(0xFF78B8FF), fontSize = 30.sp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("SONY", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                Text("WF-1000XM5", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text("Connected · sample state", color = Mint, fontSize = 11.sp)
+            }
+            Box(Modifier.size(9.dp).scale(pulse).alpha(pulse).background(Mint, CircleShape))
         }
-        Spacer(Modifier.height(20.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            BatteryTile("LEFT", left, Modifier.weight(1f))
-            BatteryTile("CASE", case, Modifier.weight(1f))
-            BatteryTile("RIGHT", right, Modifier.weight(1f))
+        Spacer(Modifier.height(23.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            BatteryTile("LEFT", if (demoMode) "96%" else "—", if (demoMode) 0.96f else 0f, Modifier.weight(1f))
+            BatteryTile("CASE", "—", 0f, Modifier.weight(1f), unknown = true)
+            BatteryTile("RIGHT", if (demoMode) "94%" else "—", if (demoMode) 0.94f else 0f, Modifier.weight(1f))
         }
+        Spacer(Modifier.height(15.dp))
+        Text("Case level unavailable in this preview", color = Muted, fontSize = 10.sp)
     }
 }
 
 @Composable
-fun BatteryTile(label: String, value: Int?, modifier: Modifier = Modifier) {
-    Column(modifier.background(Color(0xFF252E3B), RoundedCornerShape(20.dp)).padding(vertical = 16.dp, horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, color = Color(0xFF9DAFC7), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-        Text(value?.let { "$it%" } ?: "—", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 8.dp))
-        LinearProgressIndicator(progress = { (value ?: 0) / 100f }, color = Color(0xFF65D69A), trackColor = Color(0xFF414B5A), modifier = Modifier.fillMaxWidth())
+fun BatteryTile(label: String, value: String, fraction: Float, modifier: Modifier = Modifier, unknown: Boolean = false) {
+    Column(
+        modifier.background(Color(0xFF26364B), RoundedCornerShape(18.dp)).padding(horizontal = 9.dp, vertical = 15.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(label, color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        Spacer(Modifier.height(7.dp))
+        Text(value, color = if (unknown) Muted else Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(10.dp))
+        LinearProgressIndicator(
+            progress = { fraction }, modifier = Modifier.fillMaxWidth().height(4.dp),
+            color = Mint, trackColor = Color(0xFF42516A)
+        )
     }
 }
